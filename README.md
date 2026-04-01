@@ -2,7 +2,7 @@
 
 Componente de carousel 3D con perspectiva, totalmente escrito en TypeScript y agnostico de framework. Funciona con cualquier HTML estatico (Astro SSG, vanilla HTML, React, Vue, etc.).
 
-El carousel toma tarjetas HTML existentes del DOM y les aplica transformaciones 3D (rotateY, scale, translateX) basadas en la posicion de scroll. El JS es minimo: solo lee la posicion del scroll y calcula los transforms.
+El carousel toma tarjetas HTML existentes del DOM y les aplica transformaciones 3D (rotateY, scale, translateX) usando virtual scrolling. El JS es minimo: solo lee la posicion del scroll y calcula los transforms.
 
 ## Instalacion
 
@@ -19,184 +19,125 @@ src/carousel-3d/
   carousel-3d.css  # Estilos del carousel
   types.ts         # Interfaces TypeScript
   index.ts         # Exports publicos
+
+astro-demo/
+  Carousel3D.astro    # Componente listo para Astro SSG
+  example-usage.astro # Ejemplo de uso en una pagina
 ```
 
-## Uso basico
+## Astro SSG (recomendado)
 
-### HTML vanilla
+El componente incluye un componente Astro listo para usar en `astro-demo/Carousel3D.astro`. Este componente implementa el **patron de placeholder** para evitar flash en la carga inicial.
+
+### Uso rapido
+
+```astro
+---
+import Carousel3D from '../components/Carousel3D.astro';
+
+const destinos = [
+  { name: 'Spain', flag: '🇪🇸', image: '/images/spain.jpg', description: '...' },
+  { name: 'Maldives', flag: '🇲🇻', image: '/images/maldives.jpg', description: '...' },
+  { name: 'Greece', flag: '🇬🇷', image: '/images/greece.jpg', description: '...' },
+  // ... mas destinos
+];
+---
+
+<Carousel3D
+  items={destinos}
+  visibleCards={3}
+  infinite={true}
+  showArrows={false}
+  showDots={true}
+  showDescription={false}
+/>
+```
+
+### Como funciona el patron de placeholder (fake cards)
+
+El carousel usa un sistema de **dos capas** para evitar el flash de contenido al cargar:
+
+```
+┌─────────────────────────────────────────────┐
+│  .c3d-swap-container (position: relative)   │
+│                                             │
+│  ┌─ #placeholder (visible, en flow) ──────┐ │
+│  │  Card fake izq | Card fake centro | der │ │
+│  └────────────────────────────────────────┘ │
+│                                             │
+│  ┌─ #carousel-real (opacity:0, absolute) ─┐ │
+│  │  [data-carousel-card] x N              │ │
+│  │  (todas las cards reales)              │ │
+│  └────────────────────────────────────────┘ │
+└─────────────────────────────────────────────┘
+```
+
+**Flujo:**
+1. **Build time (SSG)**: Se renderizan las 3 fake cards con CSS puro que simula el carousel (mismos transforms 3D). El carousel real se renderiza oculto (`opacity: 0`, `position: absolute`).
+2. **Primer paint**: El usuario ve las fake cards perfectamente posicionadas. Sin JS, sin flash.
+3. **JS carga**: El `Carousel3D` construye el scroll virtual, posiciona las cards reales con transforms.
+4. **Swap (500ms)**: Tras medio segundo de espera (para que todo se asiente), el carousel real se muestra (`opacity: 1`) y el placeholder se oculta (`display: none`).
+
+### Fake cards: que se muestra
+
+Las 3 fake cards corresponden a lo que el carousel mostraria inicialmente:
+- **Izquierda**: Ultima card de la lista (wrap infinito)
+- **Centro**: Primera card de la lista
+- **Derecha**: Segunda card de la lista
+
+Los valores CSS de las fake cards son **identicos** a los transforms del JS:
+
+| Posicion | translateX | scale | rotateY | z-index |
+|----------|-----------|-------|---------|---------|
+| Centro   | 0px       | 1     | 0deg    | 30      |
+| Izquierda| -220px    | 0.8   | 21deg   | 20      |
+| Derecha  | 220px     | 0.8   | -21deg  | 20      |
+
+Estos valores se ajustan responsivamente en tablet y mobile.
+
+### Props del componente Astro
+
+| Prop | Tipo | Default | Descripcion |
+|------|------|---------|-------------|
+| `items` | `CarouselItem[]` | requerido | Array de items con `name`, `image`, y opcionalmente `flag`, `description` |
+| `visibleCards` | `3 \| 5` | `3` | Cantidad de tarjetas visibles |
+| `infinite` | `boolean` | `true` | Scroll infinito |
+| `showArrows` | `boolean` | `false` | Mostrar flechas prev/next |
+| `showArrowsOnMobile` | `boolean` | `false` | Mostrar flechas en mobile |
+| `showDots` | `boolean` | `true` | Mostrar indicadores de posicion |
+| `showDescription` | `boolean` | `false` | Mostrar descripcion de la card activa |
+| `id` | `string` | `'carousel'` | ID unico (necesario si hay multiples carousels) |
+
+## HTML vanilla
 
 ```html
 <link rel="stylesheet" href="carousel-3d.css" />
 
-<div id="mi-carousel">
-  <div data-carousel-card>
-    <img src="/foto1.jpg" alt="Destino 1" />
-    <h3>Destino 1</h3>
+<!-- Placeholder (fake cards) -->
+<div class="c3d-swap-container">
+  <div id="placeholder" class="c3d-placeholder">
+    <div class="c3d-placeholder-card c3d-placeholder-left"><!-- ultima card --></div>
+    <div class="c3d-placeholder-card c3d-placeholder-center"><!-- primera card --></div>
+    <div class="c3d-placeholder-card c3d-placeholder-right"><!-- segunda card --></div>
   </div>
-  <div data-carousel-card>
-    <img src="/foto2.jpg" alt="Destino 2" />
-    <h3>Destino 2</h3>
-  </div>
-  <div data-carousel-card>
-    <img src="/foto3.jpg" alt="Destino 3" />
-    <h3>Destino 3</h3>
+
+  <!-- Carousel real (oculto) -->
+  <div id="mi-carousel" class="c3d-real-hidden">
+    <div data-carousel-card><!-- card 1 --></div>
+    <div data-carousel-card><!-- card 2 --></div>
+    <div data-carousel-card><!-- card 3 --></div>
   </div>
 </div>
 
 <script type="module">
   import { Carousel3D } from './carousel-3d/Carousel3D.js';
 
-  const carousel = new Carousel3D(document.getElementById('mi-carousel'), {
+  new Carousel3D(document.getElementById('mi-carousel'), {
     visibleCards: 3,
-    showArrows: true,
-    onActiveChange: (index) => {
-      console.log('Tarjeta activa:', index);
-    },
+    infinite: true,
+    placeholderSelector: '#placeholder',
   });
 </script>
-```
-
-### Astro SSG
-
-El carousel funciona como **progressive enhancement**: las tarjetas se renderizan estaticamente en build time y el JS solo agrega el comportamiento 3D en el cliente.
-
-```astro
----
-// src/components/CarouselDestinos.astro
-import '../carousel-3d/carousel-3d.css';
-
-const destinos = [
-  { nombre: 'Espana', imagen: '/espana.jpg', descripcion: '...' },
-  { nombre: 'Grecia', imagen: '/grecia.jpg', descripcion: '...' },
-  { nombre: 'Italia', imagen: '/italia.jpg', descripcion: '...' },
-  { nombre: 'Portugal', imagen: '/portugal.jpg', descripcion: '...' },
-  { nombre: 'Turquia', imagen: '/turquia.jpg', descripcion: '...' },
-];
----
-
-<div id="carousel-destinos">
-  {destinos.map((dest) => (
-    <div data-carousel-card class="card">
-      <img src={dest.imagen} alt={dest.nombre} loading="lazy" />
-      <div class="card-overlay">
-        <h3>{dest.nombre}</h3>
-        <p>Click para ver mas</p>
-      </div>
-    </div>
-  ))}
-</div>
-
-<!-- Dots (opcional) -->
-<div class="c3d-dots" id="carousel-dots">
-  {destinos.map((_, i) => (
-    <button class="c3d-dot" data-index={i} />
-  ))}
-</div>
-
-<script>
-  import { Carousel3D } from '../carousel-3d/Carousel3D';
-
-  const container = document.getElementById('carousel-destinos');
-  const dots = document.querySelectorAll('#carousel-dots .c3d-dot');
-
-  const carousel = new Carousel3D(container, {
-    visibleCards: 3,
-    showArrows: false,
-    showArrowsOnMobile: false,
-    onActiveChange: (index) => {
-      // Actualizar dots
-      dots.forEach((dot, i) => {
-        dot.setAttribute('data-active', i === index ? 'true' : 'false');
-      });
-    },
-  });
-
-  // Click en dots para navegar
-  dots.forEach((dot) => {
-    dot.addEventListener('click', () => {
-      const index = parseInt(dot.getAttribute('data-index') || '0', 10);
-      carousel.goTo(index);
-    });
-  });
-</script>
-
-<style>
-  .card {
-    position: relative;
-    width: 100%;
-    height: 100%;
-    border-radius: 25px;
-    overflow: hidden;
-  }
-
-  .card img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-
-  .card-overlay {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    padding: 16px;
-    background: linear-gradient(to top, rgba(0,0,0,0.6), transparent);
-    color: white;
-  }
-</style>
-```
-
-### React
-
-```tsx
-import { useEffect, useRef, useState } from 'react';
-import { Carousel3D } from './carousel-3d';
-import './carousel-3d/carousel-3d.css';
-
-function MiCarousel({ items }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const instance = useRef<Carousel3D | null>(null);
-  const [activeIndex, setActiveIndex] = useState(0);
-
-  useEffect(() => {
-    if (!ref.current) return;
-
-    instance.current = new Carousel3D(ref.current, {
-      visibleCards: 3,
-      showArrows: true,
-      onActiveChange: (i) => setActiveIndex(i),
-    });
-
-    return () => {
-      instance.current?.destroy();
-      instance.current = null;
-    };
-  }, []);
-
-  return (
-    <>
-      <div ref={ref}>
-        {items.map((item) => (
-          <div key={item.id} data-carousel-card>
-            {/* Tu contenido aqui */}
-          </div>
-        ))}
-      </div>
-
-      <div className="c3d-dots">
-        {items.map((_, i) => (
-          <button
-            key={i}
-            className="c3d-dot"
-            data-active={i === activeIndex ? 'true' : 'false'}
-            onClick={() => instance.current?.goTo(i)}
-          />
-        ))}
-      </div>
-    </>
-  );
-}
 ```
 
 ## Configuracion
@@ -206,66 +147,58 @@ function MiCarousel({ items }) {
 | Opcion | Tipo | Default | Descripcion |
 |--------|------|---------|-------------|
 | `visibleCards` | `3 \| 5` | `3` | Cantidad de tarjetas visibles. `3` muestra centro + 1 a cada lado. `5` muestra centro + 2 a cada lado. |
-| `infinite` | `boolean` | `true` | Scroll infinito. Al llegar al final continua suavemente desde el inicio y viceversa. Si es `false`, el carousel se detiene en la primera y ultima tarjeta. |
-| `showArrows` | `boolean` | `true` | Mostrar/ocultar las flechas de navegacion prev/next. |
-| `showArrowsOnMobile` | `boolean` | `true` | Mostrar/ocultar las flechas en pantallas < 640px. Solo aplica si `showArrows` es `true`. |
-| `onActiveChange` | `(index: number) => void` | `undefined` | Callback que se ejecuta cuando cambia la tarjeta activa. Recibe el indice (0-based) de la tarjeta centrada. |
+| `infinite` | `boolean` | `true` | Scroll infinito via virtual scrolling. Al llegar al final continua suavemente desde el inicio. Si es `false`, se detiene en los limites. |
+| `showArrows` | `boolean` | `true` | Mostrar/ocultar flechas de navegacion prev/next. |
+| `showArrowsOnMobile` | `boolean` | `true` | Mostrar/ocultar flechas en pantallas < 640px. Solo aplica si `showArrows` es `true`. |
+| `placeholderSelector` | `string` | `undefined` | Selector CSS del contenedor placeholder (fake cards). Cuando el carousel esta listo, oculta el placeholder y se muestra. |
+| `onActiveChange` | `(index: number) => void` | `undefined` | Callback cuando cambia la tarjeta activa. Recibe el indice (0-based). |
 | `cardSelector` | `string` | `'[data-carousel-card]'` | Selector CSS para encontrar las tarjetas dentro del contenedor. |
 
 ### Opciones del consumidor (dots y descripcion)
 
-Los dots y la descripcion son responsabilidad del consumidor (tu codigo), no del componente core. Esto permite total flexibilidad en como se renderizan.
+Los dots y la descripcion se manejan fuera del componente core para total flexibilidad:
 
-| Opcion | Donde se maneja | Descripcion |
-|--------|----------------|-------------|
-| Dots | Tu HTML/componente | Usa la clase `c3d-dots` y `c3d-dot` para los estilos por defecto. Actualiza `data-active="true"` en el callback `onActiveChange`. |
-| Descripcion | Tu HTML/componente | Renderiza condicionalmente usando el indice del `onActiveChange`. |
-
-### Atributos `data-*`
-
-Tambien puedes configurar via atributos HTML (util en Astro SSG):
-
-```html
-<div data-carousel-3d data-visible-cards="5">
-  <!-- tarjetas -->
-</div>
-```
-
-El atributo `data-visible-cards` se lee automaticamente si no se pasa `visibleCards` en las opciones del constructor.
+| Opcion | Descripcion |
+|--------|-------------|
+| Dots | Usa `.c3d-dots` y `.c3d-dot` para estilos por defecto. Actualiza `data-active="true"` en `onActiveChange`. |
+| Descripcion | Renderiza usando el indice de `onActiveChange`. |
 
 ## Metodos publicos
 
 | Metodo | Descripcion |
 |--------|-------------|
-| `goTo(index: number)` | Navega suavemente a la tarjeta en el indice dado (0-based). Se limita automaticamente al rango valido. |
-| `getActiveIndex(): number` | Retorna el indice de la tarjeta actualmente centrada. |
-| `destroy()` | Limpia listeners, restaura el DOM original. Necesario para frameworks con ciclos de vida (React `useEffect` cleanup, etc.). |
+| `goTo(index)` | Navega suavemente a la tarjeta. En modo infinito toma la ruta mas corta. |
+| `getActiveIndex()` | Retorna el indice de la tarjeta centrada. |
+| `destroy()` | Limpia listeners y timers, restaura el DOM original. |
 
 ## Responsive
 
-El carousel se adapta automaticamente al tamano del contenedor usando `ResizeObserver`:
+El carousel se adapta via `ResizeObserver`:
 
-| Breakpoint | Ancho tarjeta | Alto tarjeta | Perspectiva |
-|------------|--------------|-------------|-------------|
+| Breakpoint | Ancho card | Alto card | Perspectiva |
+|------------|-----------|----------|-------------|
 | Desktop (1024px+) | 260px | 340px | 1050px |
 | Tablet (640-1023px) | 220px | 290px | 800px |
 | Mobile (< 640px) | 200px | 260px | 600px |
 
 ## Comportamiento
 
-- **Navegacion**: Flechas prev/next, swipe/drag tactil (scroll nativo), click en tarjeta lateral, dots
-- **Infinite scroll** (default): Al llegar al final continua desde el inicio sin glitches. Usa virtual scrolling — un espacio de scroll grande con posicionamiento modular, sin reseteo de `scrollLeft`
+- **Navegacion**: Swipe/drag tactil (nativo), click en tarjeta lateral, flechas, dots
+- **Infinite scroll** (default): Virtual scrolling con posicionamiento modular. Sin clonacion de DOM, sin reseteo de `scrollLeft`
 - **Modo finito** (`infinite: false`): Se detiene en la primera y ultima tarjeta
-- **3D**: Las tarjetas laterales rotan en perspectiva (`rotateY`) con escala y opacidad reducidas
-- **Progressive enhancement**: El HTML de las tarjetas se renderiza estaticamente. El JS solo agrega el comportamiento 3D
+- **3D**: `perspective` + `rotateY` + `scale` en tarjetas laterales
+- **SSG-friendly**: Patron de placeholder para zero-flash en la carga inicial
 
-## Estilos CSS incluidos
+## Clases CSS del componente
 
-El archivo `carousel-3d.css` incluye:
-
-- Estilos del carousel (contenedor, perspectiva, scroll invisible)
-- Estilos de las flechas de navegacion
-- Estilos default para dots (`.c3d-dots`, `.c3d-dot`)
-- Media query para mobile (flechas mas pequenas, opcion de ocultar)
-
-Los estilos de las **tarjetas** (imagenes, gradientes, texto) son responsabilidad del consumidor.
+| Clase | Descripcion |
+|-------|-------------|
+| `.c3d-swap-container` | Contenedor que apila placeholder y carousel real |
+| `.c3d-real-hidden` | Oculta el carousel real (opacity 0, position absolute) hasta que JS lo revele |
+| `.c3d-placeholder` | Contenedor de fake cards con perspective |
+| `.c3d-placeholder-card` | Card fake individual |
+| `.c3d-placeholder-center` | Transform de la card central |
+| `.c3d-placeholder-left` | Transform de la card izquierda (ultima del array) |
+| `.c3d-placeholder-right` | Transform de la card derecha (segunda del array) |
+| `.c3d-dots` | Contenedor de dots |
+| `.c3d-dot` | Dot individual. Usa `data-active="true"` para el estado activo |

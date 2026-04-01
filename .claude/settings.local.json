@@ -3,7 +3,11 @@
     "allow": [
       "mcp__Claude_Preview__preview_start",
       "Bash(npx tsc:*)",
-      "WebFetch(domain:rednegra.net)"
+      "WebFetch(domain:rednegra.net)",
+      "Bash(curl -sL -o public/images/spain.jpg \"https://images.unsplash.com/photo-1543783207-ec64e4d95325?w=600&h=800&fit=crop\")",
+      "Bash(curl -sL -o public/images/maldives.jpg \"https://images.unsplash.com/photo-1514282401047-d79a71a590e8?w=600&h=800&fit=crop\")",
+      "Bash(curl -sL -o public/images/malta.jpg \"https://images.unsplash.com/photo-1570077188670-e3a8d69ac5ff?w=600&h=800&fit=crop\")",
+      "Bash(curl -sL -o public/images/indonesia.jpg \"https://images.unsplash.com/photo-1537996194471-e657df975ab4?w=600&h=800&fit=crop\")"
     ]
   }
 }

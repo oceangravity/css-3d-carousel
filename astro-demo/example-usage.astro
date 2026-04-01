@@ -1,0 +1,65 @@
+---
+/**
+ * Ejemplo de uso del componente Carousel3D en una pagina de Astro.
+ *
+ * Requisitos:
+ * 1. Copiar la carpeta src/carousel-3d/ a tu proyecto Astro
+ * 2. Copiar Carousel3D.astro a tu carpeta de componentes
+ * 3. Importar carousel-3d.css en tu layout o en el componente
+ */
+import Carousel3D from './Carousel3D.astro';
+
+const destinos = [
+  { name: 'Spain', flag: '🇪🇸', image: '/images/spain.jpg', description: 'Playas banadas por el sol y cultura vibrante.' },
+  { name: 'Maldives', flag: '🇲🇻', image: '/images/maldives.jpg', description: 'Aguas cristalinas y bungalows sobre el agua.' },
+  { name: 'Malta', flag: '🇲🇹', image: '/images/malta.jpg', description: 'Templos historicos y lagunas azules.' },
+  { name: 'Indonesia', flag: '🇮🇩', image: '/images/indonesia.jpg', description: 'Islas tropicales con surf y templos antiguos.' },
+  { name: 'Turkey', flag: '🇹🇷', image: '/images/turkey.jpg', description: 'Donde Oriente y Occidente se encuentran.' },
+  { name: 'Greece', flag: '🇬🇷', image: '/images/greece.jpg', description: 'Pueblos blancos y calas turquesas.' },
+  { name: 'Portugal', flag: '🇵🇹', image: '/images/portugal.jpg', description: 'Acantilados dorados del Algarve.' },
+  { name: 'Thailand', flag: '🇹🇭', image: '/images/thailand.jpg', description: 'Aguas esmeralda y templos dorados.' },
+  { name: 'Italy', flag: '🇮🇹', image: '/images/italy.jpg', description: 'Costa Amalfitana y cocina de clase mundial.' },
+  { name: 'Croatia', flag: '🇭🇷', image: '/images/croatia.jpg', description: 'Ciudades medievales y aventuras en las islas.' },
+];
+---
+
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Carousel 3D Demo</title>
+  <!-- Importar los estilos del carousel -->
+  <link rel="stylesheet" href="../src/carousel-3d/carousel-3d.css" />
+</head>
+<body style="margin: 0; background: #fff; font-family: system-ui, sans-serif;">
+
+  <main style="max-width: 1280px; margin: 0 auto; padding: 40px 0;">
+
+    <!-- Uso basico: 3 cards, sin flechas, con dots -->
+    <Carousel3D
+      items={destinos}
+      visibleCards={3}
+      infinite={true}
+      showArrows={false}
+      showDots={true}
+      showDescription={false}
+    />
+
+    <!--
+    Uso con 5 cards y flechas:
+    <Carousel3D
+      items={destinos}
+      visibleCards={5}
+      infinite={true}
+      showArrows={true}
+      showArrowsOnMobile={false}
+      showDots={true}
+      showDescription={true}
+      id="carousel-5"
+    />
+    -->
+
+  </main>
+
+</body>
+</html>

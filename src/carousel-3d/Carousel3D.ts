@@ -85,6 +85,7 @@ export class Carousel3D {
   private activeIndex = 0;
   private resizeObserver!: ResizeObserver;
   private scrollEndTimer: ReturnType<typeof setTimeout> | null = null;
+  private swapTimer: ReturnType<typeof setTimeout> | null = null;
   private savedChildren: Node[] = [];
   private initialized = false;
   private placeholder: HTMLElement | null = null;
@@ -123,7 +124,7 @@ export class Carousel3D {
 
     // Swap after 500ms: placeholder stays visible while real carousel
     // settles, then swap is imperceptible since both show the same layout.
-    setTimeout(() => {
+    this.swapTimer = setTimeout(() => {
       this.container.classList.remove('c3d-real-hidden');
       this.perspectiveContainer.style.visibility = 'visible';
       if (this.placeholder) {
@@ -435,6 +436,7 @@ export class Carousel3D {
     this.scrollLayer.removeEventListener('scroll', this.handleScroll);
     this.scrollLayer.removeEventListener('click', this.handleCardClick);
     if (this.scrollEndTimer) clearTimeout(this.scrollEndTimer);
+    if (this.swapTimer) clearTimeout(this.swapTimer);
 
     this.container.classList.remove('c3d');
     this.container.innerHTML = '';

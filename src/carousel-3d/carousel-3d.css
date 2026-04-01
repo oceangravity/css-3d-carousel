@@ -1,20 +1,22 @@
-/* Placeholder swap: real carousel overlaid on placeholder at opacity 0.
-   When JS is ready it reveals the real and hides the placeholder. */
+/* Placeholder swap container */
 .c3d-swap-container {
   position: relative;
-}
-
-.c3d-real-hidden {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  pointer-events: none;
 }
 
 .c3d {
   position: relative;
   width: 100%;
   user-select: none;
+  overflow: hidden;
+}
+
+/* Must come AFTER .c3d to override position: relative.
+   Higher specificity (2 classes) ensures absolute wins. */
+.c3d.c3d-real-hidden {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
   overflow: hidden;
 }
 

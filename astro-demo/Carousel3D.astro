@@ -1,0 +1,333 @@
+---
+/**
+ * Carousel3D.astro
+ *
+ * Componente de carousel 3D para Astro SSG.
+ * Renderiza cards fake (placeholder) en build time para evitar flash,
+ * y el carousel real se activa en el cliente con JS.
+ *
+ * Uso:
+ * <Carousel3D
+ *   items={destinos}
+ *   visibleCards={3}
+ *   infinite={true}
+ *   showArrows={false}
+ *   showArrowsOnMobile={false}
+ *   showDots={true}
+ *   showDescription={false}
+ * />
+ */
+
+interface CarouselItem {
+  name: string;
+  flag?: string;
+  image: string;
+  description?: string;
+  /** HTML personalizado para la card (alternativa a name/flag/image) */
+  slot?: string;
+}
+
+interface Props {
+  items: CarouselItem[];
+  visibleCards?: 3 | 5;
+  infinite?: boolean;
+  showArrows?: boolean;
+  showArrowsOnMobile?: boolean;
+  showDots?: boolean;
+  showDescription?: boolean;
+  /** ID unico si hay multiples carousels en la pagina */
+  id?: string;
+}
+
+const {
+  items,
+  visibleCards = 3,
+  infinite = true,
+  showArrows = false,
+  showArrowsOnMobile = false,
+  showDots = true,
+  showDescription = false,
+  id = 'carousel',
+} = Astro.props;
+
+// Placeholder: ultima, primera y segunda card (lo que el carousel mostraria inicialmente)
+const placeholderLeft = items[items.length - 1];
+const placeholderCenter = items[0];
+const placeholderRight = items[1];
+
+const carouselId = `${id}-real`;
+const placeholderId = `${id}-placeholder`;
+const dotsId = `${id}-dots`;
+---
+
+<div class="c3d-carousel-wrapper">
+  <!-- Swap container: placeholder visible, carousel real oculto -->
+  <div class="c3d-swap-container">
+
+    <!-- PLACEHOLDER: Cards fake estaticas, visibles desde el primer paint.
+         Se posicionan con CSS puro para simular el carousel.
+         Se ocultan cuando el JS del carousel real esta listo. -->
+    <div id={placeholderId} class="c3d-placeholder">
+      <div class="c3d-placeholder-card c3d-placeholder-left">
+        <div class="c3d-card-content">
+          <img src={placeholderLeft.image} alt={placeholderLeft.name} loading="eager" />
+          <div class="c3d-card-gradient"></div>
+          <div class="c3d-card-info">
+            <h3>{placeholderLeft.flag && <span>{placeholderLeft.flag} </span>}{placeholderLeft.name}</h3>
+            <p>Click to learn more</p>
+          </div>
+        </div>
+      </div>
+      <div class="c3d-placeholder-card c3d-placeholder-center">
+        <div class="c3d-card-content">
+          <img src={placeholderCenter.image} alt={placeholderCenter.name} loading="eager" />
+          <div class="c3d-card-gradient"></div>
+          <div class="c3d-card-info">
+            <h3>{placeholderCenter.flag && <span>{placeholderCenter.flag} </span>}{placeholderCenter.name}</h3>
+            <p>Click to learn more</p>
+          </div>
+        </div>
+      </div>
+      <div class="c3d-placeholder-card c3d-placeholder-right">
+        <div class="c3d-card-content">
+          <img src={placeholderRight.image} alt={placeholderRight.name} loading="eager" />
+          <div class="c3d-card-gradient"></div>
+          <div class="c3d-card-info">
+            <h3>{placeholderRight.flag && <span>{placeholderRight.flag} </span>}{placeholderRight.name}</h3>
+            <p>Click to learn more</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CAROUSEL REAL: Oculto con c3d-real-hidden (opacity: 0, position: absolute).
+         Contiene TODAS las cards. El JS construye el scroll virtual y posiciona
+         las cards con transforms 3D. Tras 500ms se muestra y el placeholder se oculta. -->
+    <div id={carouselId} class="c3d-real-hidden">
+      {items.map((item) => (
+        <div data-carousel-card class="c3d-card-content">
+          <img src={item.image} alt={item.name} loading="lazy" />
+          <div class="c3d-card-gradient"></div>
+          <div class="c3d-card-info">
+            <h3>{item.flag && <span>{item.flag} </span>}{item.name}</h3>
+            <p>Click to learn more</p>
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>
+
+  <!-- Descripcion (opcional) -->
+  {showDescription && (
+    <div class="c3d-description-area" id={`${id}-description`}>
+      <p>{items[0].description}</p>
+    </div>
+  )}
+
+  <!-- Dots (opcional) -->
+  {showDots && (
+    <div class="c3d-dots" id={dotsId}>
+      {items.map((_, i) => (
+        <button
+          class="c3d-dot"
+          data-active={i === 0 ? 'true' : 'false'}
+          data-index={i}
+        />
+      ))}
+    </div>
+  )}
+</div>
+
+<!-- Client-side JS: inicializa el carousel -->
+<script define:vars={{ carouselId, placeholderId, dotsId, visibleCards, infinite, showArrows, showArrowsOnMobile, showDots, showDescription, id }}>
+  // Importacion dinamica para que funcione con SSG
+  import('../carousel-3d/Carousel3D').then(({ Carousel3D }) => {
+    const container = document.getElementById(carouselId);
+    if (!container) return;
+
+    const dots = showDots
+      ? document.querySelectorAll(`#${dotsId} .c3d-dot`)
+      : [];
+
+    const descriptionEl = showDescription
+      ? document.querySelector(`#${id}-description p`)
+      : null;
+
+    const items = JSON.parse(container.dataset.items || '[]');
+
+    const carousel = new Carousel3D(container, {
+      visibleCards,
+      infinite,
+      showArrows,
+      showArrowsOnMobile,
+      placeholderSelector: `#${placeholderId}`,
+      onActiveChange: (index) => {
+        // Actualizar dots
+        if (showDots) {
+          dots.forEach((dot, i) => {
+            dot.setAttribute('data-active', i === index ? 'true' : 'false');
+          });
+        }
+
+        // Actualizar descripcion
+        if (descriptionEl && window.__carouselItems) {
+          descriptionEl.textContent = window.__carouselItems[index]?.description || '';
+        }
+      },
+    });
+
+    // Click en dots para navegar
+    if (showDots) {
+      dots.forEach((dot) => {
+        dot.addEventListener('click', () => {
+          const index = parseInt(dot.getAttribute('data-index') || '0', 10);
+          carousel.goTo(index);
+        });
+      });
+    }
+  });
+</script>
+
+<style>
+  /* ============================
+     Card content (compartido entre placeholder y carousel real)
+     ============================ */
+  .c3d-card-content {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 25px;
+    overflow: hidden;
+    background: #fff;
+  }
+
+  .c3d-card-content > img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .c3d-card-gradient {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, rgba(0,0,0,0.6), rgba(0,0,0,0.1) 50%, transparent);
+    pointer-events: none;
+  }
+
+  .c3d-card-info {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 16px;
+  }
+
+  .c3d-card-info h3 {
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: #fff;
+  }
+
+  .c3d-card-info p {
+    font-size: 0.75rem;
+    color: rgba(255, 255, 255, 0.7);
+    margin-top: 2px;
+  }
+
+  /* ============================
+     Placeholder: cards fake estaticas
+     Posicionadas con CSS para simular el carousel antes de que JS cargue.
+     Valores de transform identicos a los que usa el JS.
+     ============================ */
+  .c3d-placeholder {
+    position: relative;
+    width: 100%;
+    height: 420px;
+    perspective: 1050px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  .c3d-placeholder-card {
+    position: absolute;
+    width: 260px;
+    height: 340px;
+    border-radius: 25px;
+    overflow: hidden;
+    box-shadow:
+      0 10px 30px rgba(0, 0, 0, 0.15),
+      0 5px 15px rgba(0, 0, 0, 0.08);
+  }
+
+  .c3d-placeholder-center {
+    transform: translateX(0px) scale(1) rotateY(0deg);
+    z-index: 30;
+  }
+
+  .c3d-placeholder-left {
+    transform: translateX(-220px) scale(0.8) rotateY(21deg);
+    z-index: 20;
+  }
+
+  .c3d-placeholder-right {
+    transform: translateX(220px) scale(0.8) rotateY(-21deg);
+    z-index: 20;
+  }
+
+  /* Descripcion */
+  .c3d-description-area {
+    text-align: center;
+    margin-top: 24px;
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .c3d-description-area p {
+    color: #4b5563;
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    max-width: 500px;
+  }
+
+  /* ============================
+     Responsive placeholder
+     ============================ */
+  @media (max-width: 1023px) and (min-width: 640px) {
+    .c3d-placeholder {
+      height: 360px;
+      perspective: 800px;
+    }
+    .c3d-placeholder-card {
+      width: 220px;
+      height: 290px;
+    }
+    .c3d-placeholder-left {
+      transform: translateX(-187px) scale(0.8) rotateY(21deg);
+    }
+    .c3d-placeholder-right {
+      transform: translateX(187px) scale(0.8) rotateY(-21deg);
+    }
+  }
+
+  @media (max-width: 639px) {
+    .c3d-placeholder {
+      height: 320px;
+      perspective: 600px;
+    }
+    .c3d-placeholder-card {
+      width: 200px;
+      height: 260px;
+    }
+    .c3d-placeholder-left {
+      transform: translateX(-154px) scale(0.8) rotateY(21deg);
+    }
+    .c3d-placeholder-right {
+      transform: translateX(154px) scale(0.8) rotateY(-21deg);
+    }
+  }
+</style>
