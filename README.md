@@ -206,6 +206,7 @@ function MiCarousel({ items }) {
 | Opcion | Tipo | Default | Descripcion |
 |--------|------|---------|-------------|
 | `visibleCards` | `3 \| 5` | `3` | Cantidad de tarjetas visibles. `3` muestra centro + 1 a cada lado. `5` muestra centro + 2 a cada lado. |
+| `infinite` | `boolean` | `true` | Scroll infinito. Al llegar al final continua suavemente desde el inicio y viceversa. Si es `false`, el carousel se detiene en la primera y ultima tarjeta. |
 | `showArrows` | `boolean` | `true` | Mostrar/ocultar las flechas de navegacion prev/next. |
 | `showArrowsOnMobile` | `boolean` | `true` | Mostrar/ocultar las flechas en pantallas < 640px. Solo aplica si `showArrows` es `true`. |
 | `onActiveChange` | `(index: number) => void` | `undefined` | Callback que se ejecuta cuando cambia la tarjeta activa. Recibe el indice (0-based) de la tarjeta centrada. |
@@ -253,7 +254,8 @@ El carousel se adapta automaticamente al tamano del contenedor usando `ResizeObs
 ## Comportamiento
 
 - **Navegacion**: Flechas prev/next, swipe/drag tactil (scroll nativo), click en tarjeta lateral, dots
-- **Limites**: El carousel se detiene en la primera y ultima tarjeta sin loop infinito
+- **Infinite scroll** (default): Al llegar al final continua desde el inicio sin glitches. Usa virtual scrolling — un espacio de scroll grande con posicionamiento modular, sin reseteo de `scrollLeft`
+- **Modo finito** (`infinite: false`): Se detiene en la primera y ultima tarjeta
 - **3D**: Las tarjetas laterales rotan en perspectiva (`rotateY`) con escala y opacidad reducidas
 - **Progressive enhancement**: El HTML de las tarjetas se renderiza estaticamente. El JS solo agrega el comportamiento 3D
 

@@ -24,6 +24,10 @@ const BREAKPOINTS: { minWidth: number; config: ResponsiveConfig }[] = [
   { minWidth: 0, config: { cardWidth: 200, cardHeight: 260, containerHeight: 320, perspective: 600, transformScale: 0.7 } },
 ];
 
+// Virtual cycles: the canvas is sized to this many repetitions of all cards.
+// User would need to scroll ~650 cards in one direction to reach the edge.
+const VIRTUAL_CYCLES = 100;
+
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
@@ -59,6 +63,7 @@ function interpolateKeyframes(
 export class Carousel3D {
   private container: HTMLElement;
   private visibleCards: 3 | 5;
+  private infinite: boolean;
   private keyframes: TransformKeyframe[];
   private onActiveChange?: (index: number) => void;
   private showArrows: boolean;
@@ -66,9 +71,12 @@ export class Carousel3D {
 
   private originalCards: HTMLElement[] = [];
   private cardCount = 0;
+  private virtualCount = 0;
 
   private scrollLayer!: HTMLElement;
+  private canvas!: HTMLElement;
   private perspectiveContainer!: HTMLElement;
+  private spacerWidth = 0;
   private visualCards: HTMLElement[] = [];
   private prevBtn!: HTMLElement;
   private nextBtn!: HTMLElement;
@@ -79,15 +87,21 @@ export class Carousel3D {
   private scrollEndTimer: ReturnType<typeof setTimeout> | null = null;
   private savedChildren: Node[] = [];
   private initialized = false;
+  private placeholder: HTMLElement | null = null;
 
   constructor(container: HTMLElement, options: Carousel3DOptions = {}) {
     this.container = container;
     this.visibleCards = options.visibleCards
       ?? (parseInt(container.dataset.visibleCards || '3', 10) as 3 | 5);
+    this.infinite = options.infinite ?? true;
     this.keyframes = this.visibleCards === 5 ? KEYFRAMES_5 : KEYFRAMES_3;
     this.onActiveChange = options.onActiveChange;
     this.showArrows = options.showArrows ?? true;
     this.showArrowsOnMobile = options.showArrowsOnMobile ?? true;
+
+    if (options.placeholderSelector) {
+      this.placeholder = document.querySelector(options.placeholderSelector);
+    }
 
     const selector = options.cardSelector || '[data-carousel-card]';
     this.originalCards = Array.from(container.querySelectorAll<HTMLElement>(selector));
@@ -95,15 +109,35 @@ export class Carousel3D {
 
     if (this.cardCount < 2) return;
 
+    this.virtualCount = this.infinite
+      ? this.cardCount * VIRTUAL_CYCLES
+      : this.cardCount;
+
     this.currentResponsive = this.getResponsiveConfig();
     this.savedChildren = Array.from(this.container.childNodes).map(n => n.cloneNode(true));
 
     this.buildDOM();
-    this.bindEvents();
+    this.spacerWidth = (this.scrollLayer.clientWidth - this.currentResponsive.cardWidth) / 2;
     this.initialPosition();
     this.updateTransforms();
+
+    // Swap after 500ms: placeholder stays visible while real carousel
+    // settles, then swap is imperceptible since both show the same layout.
+    setTimeout(() => {
+      this.container.classList.remove('c3d-real-hidden');
+      this.perspectiveContainer.style.visibility = 'visible';
+      if (this.placeholder) {
+        this.placeholder.style.display = 'none';
+      }
+    }, 500);
+    this.bindEvents();
     this.initialized = true;
     this.onActiveChange?.(this.activeIndex);
+  }
+
+  /** Scroll position adjusted for the left spacer — 0 = first virtual card centered */
+  private get scrollOffset(): number {
+    return this.scrollLayer.scrollLeft - this.spacerWidth;
   }
 
   private getResponsiveConfig(): ResponsiveConfig {
@@ -118,13 +152,12 @@ export class Carousel3D {
     this.container.classList.add('c3d');
     const rc = this.currentResponsive;
 
-    // Perspective container
     this.perspectiveContainer = document.createElement('div');
     this.perspectiveContainer.className = 'c3d-perspective';
     this.perspectiveContainer.style.perspective = `${rc.perspective}px`;
     this.perspectiveContainer.style.height = `${rc.containerHeight}px`;
+    this.perspectiveContainer.style.visibility = 'hidden';
 
-    // Visual cards layer — one copy only, no triplication
     const visualLayer = document.createElement('div');
     visualLayer.className = 'c3d-visual-layer';
 
@@ -142,26 +175,26 @@ export class Carousel3D {
       this.visualCards.push(card);
     }
 
-    // Invisible scroll layer — one set of snap items
+    // Scroll layer: spacer + canvas + spacer (3 DOM elements).
     this.scrollLayer = document.createElement('div');
     this.scrollLayer.className = 'c3d-scroll';
 
     const spacerLeft = document.createElement('div');
     spacerLeft.className = 'c3d-spacer';
     spacerLeft.style.minWidth = `calc(50% - ${rc.cardWidth / 2}px)`;
-    this.scrollLayer.appendChild(spacerLeft);
 
-    for (let i = 0; i < this.cardCount; i++) {
-      const snap = document.createElement('div');
-      snap.className = 'c3d-snap-item';
-      snap.style.width = `${rc.cardWidth}px`;
-      snap.style.minWidth = `${rc.cardWidth}px`;
-      this.scrollLayer.appendChild(snap);
-    }
+    const totalVirtualWidth = this.virtualCount * rc.cardWidth;
+    this.canvas = document.createElement('div');
+    this.canvas.className = 'c3d-canvas';
+    this.canvas.style.width = `${totalVirtualWidth}px`;
+    this.canvas.style.minWidth = `${totalVirtualWidth}px`;
 
     const spacerRight = document.createElement('div');
     spacerRight.className = 'c3d-spacer';
     spacerRight.style.minWidth = `calc(50% - ${rc.cardWidth / 2}px)`;
+
+    this.scrollLayer.appendChild(spacerLeft);
+    this.scrollLayer.appendChild(this.canvas);
     this.scrollLayer.appendChild(spacerRight);
 
     this.perspectiveContainer.appendChild(visualLayer);
@@ -186,7 +219,6 @@ export class Carousel3D {
       this.nextBtn.classList.add('c3d-nav-hide-mobile');
     }
 
-    // Clear container and append
     while (this.container.firstChild) {
       this.container.removeChild(this.container.firstChild);
     }
@@ -200,11 +232,24 @@ export class Carousel3D {
     this.container.appendChild(wrapper);
   }
 
+  private scrollToVirtual(index: number, behavior: ScrollBehavior = 'auto'): void {
+    this.scrollLayer.scrollTo({
+      left: this.spacerWidth + index * this.currentResponsive.cardWidth,
+      behavior,
+    });
+  }
+
   private initialPosition(): void {
-    const rc = this.currentResponsive;
-    const startIndex = Math.floor(this.cardCount / 2);
-    this.scrollLayer.scrollLeft = startIndex * rc.cardWidth;
-    this.activeIndex = startIndex;
+    if (this.infinite) {
+      const middleVirtual = Math.floor(this.virtualCount / 2);
+      const startVirtual = middleVirtual - (middleVirtual % this.cardCount);
+      this.scrollToVirtual(startVirtual);
+      this.activeIndex = 0;
+    } else {
+      const startIndex = Math.floor(this.cardCount / 2);
+      this.scrollToVirtual(startIndex);
+      this.activeIndex = startIndex;
+    }
   }
 
   private bindEvents(): void {
@@ -237,9 +282,18 @@ export class Carousel3D {
 
   private handleScrollEnd(): void {
     const rc = this.currentResponsive;
-    const scrollPos = this.scrollLayer.scrollLeft;
-    const rawIndex = Math.round(scrollPos / rc.cardWidth);
-    const newActive = Math.max(0, Math.min(rawIndex, this.cardCount - 1));
+    const offset = this.scrollOffset;
+    const rawIndex = Math.round(offset / rc.cardWidth);
+
+    // JS-based snap: scroll to the nearest card-aligned position
+    this.scrollToVirtual(rawIndex, 'smooth');
+
+    let newActive: number;
+    if (this.infinite) {
+      newActive = ((rawIndex % this.cardCount) + this.cardCount) % this.cardCount;
+    } else {
+      newActive = Math.max(0, Math.min(rawIndex, this.cardCount - 1));
+    }
 
     if (newActive !== this.activeIndex) {
       this.activeIndex = newActive;
@@ -249,47 +303,78 @@ export class Carousel3D {
 
   private handleCardClick = (e: MouseEvent): void => {
     const rc = this.currentResponsive;
-    const scrollPos = this.scrollLayer.scrollLeft;
-    const centerIndex = Math.round(scrollPos / rc.cardWidth);
+    const centerVirtual = Math.round(this.scrollOffset / rc.cardWidth);
 
-    // Hide scroll layer momentarily to find the visual card underneath
     this.scrollLayer.style.pointerEvents = 'none';
     const el = document.elementFromPoint(e.clientX, e.clientY);
     this.scrollLayer.style.pointerEvents = '';
 
-    const target = el?.closest('.c3d-card') as HTMLElement | null;
+    const target = (el as HTMLElement | null)?.closest('.c3d-card') as HTMLElement | null;
     if (!target) return;
 
     const cardIdx = this.visualCards.indexOf(target);
-    if (cardIdx === -1 || cardIdx === centerIndex) return;
+    if (cardIdx === -1) return;
 
-    const diff = cardIdx - centerIndex;
-    this.scrollLayer.scrollBy({ left: diff * rc.cardWidth, behavior: 'smooth' });
+    if (this.infinite) {
+      const centerReal = ((centerVirtual % this.cardCount) + this.cardCount) % this.cardCount;
+      let diff = cardIdx - centerReal;
+      if (diff > this.cardCount / 2) diff -= this.cardCount;
+      if (diff < -this.cardCount / 2) diff += this.cardCount;
+      if (diff === 0) return;
+      this.scrollLayer.scrollBy({ left: diff * rc.cardWidth, behavior: 'smooth' });
+    } else {
+      if (cardIdx === centerVirtual) return;
+      const diff = cardIdx - centerVirtual;
+      this.scrollLayer.scrollBy({ left: diff * rc.cardWidth, behavior: 'smooth' });
+    }
   };
 
   private updateTransforms(): void {
     const rc = this.currentResponsive;
-    const scrollPos = this.scrollLayer.scrollLeft;
-    const centerFloat = scrollPos / rc.cardWidth;
+    const centerFloat = this.scrollOffset / rc.cardWidth;
+    const maxRange = (this.keyframes.length - 1) / 2 + 1;
 
-    for (let i = 0; i < this.visualCards.length; i++) {
-      const card = this.visualCards[i];
-      const position = centerFloat - i;
+    if (this.infinite) {
+      const fractionalCenter = centerFloat % this.cardCount;
 
-      const maxRange = (this.keyframes.length - 1) / 2 + 1;
-      if (Math.abs(position) > maxRange) {
-        card.style.opacity = '0';
-        card.style.zIndex = '0';
-        card.style.pointerEvents = 'none';
-        continue;
+      for (let i = 0; i < this.cardCount; i++) {
+        const card = this.visualCards[i];
+        let dist = fractionalCenter - i;
+
+        if (dist > this.cardCount / 2) dist -= this.cardCount;
+        if (dist < -this.cardCount / 2) dist += this.cardCount;
+
+        if (Math.abs(dist) > maxRange) {
+          card.style.opacity = '0';
+          card.style.zIndex = '0';
+          card.style.pointerEvents = 'none';
+          continue;
+        }
+
+        const vals = interpolateKeyframes(this.keyframes, dist, rc.transformScale);
+        card.style.transform = `translateX(${vals.translateX}px) scale(${vals.scale}) rotateY(${vals.rotateY}deg)`;
+        card.style.opacity = String(Math.max(0, Math.min(1, vals.opacity)));
+        card.style.zIndex = String(vals.zIndex);
+        card.style.pointerEvents = vals.opacity > 0.1 ? 'auto' : 'none';
       }
+    } else {
+      for (let i = 0; i < this.visualCards.length; i++) {
+        const card = this.visualCards[i];
+        const position = centerFloat - i;
 
-      const vals = interpolateKeyframes(this.keyframes, position, rc.transformScale);
+        if (Math.abs(position) > maxRange) {
+          card.style.opacity = '0';
+          card.style.zIndex = '0';
+          card.style.pointerEvents = 'none';
+          continue;
+        }
 
-      card.style.transform = `translateX(${vals.translateX}px) scale(${vals.scale}) rotateY(${vals.rotateY}deg)`;
-      card.style.opacity = String(Math.max(0, Math.min(1, vals.opacity)));
-      card.style.zIndex = String(vals.zIndex);
-      card.style.pointerEvents = vals.opacity > 0.1 ? 'auto' : 'none';
+        const vals = interpolateKeyframes(this.keyframes, position, rc.transformScale);
+        card.style.transform = `translateX(${vals.translateX}px) scale(${vals.scale}) rotateY(${vals.rotateY}deg)`;
+        card.style.opacity = String(Math.max(0, Math.min(1, vals.opacity)));
+        card.style.zIndex = String(vals.zIndex);
+        card.style.pointerEvents = vals.opacity > 0.1 ? 'auto' : 'none';
+      }
     }
   }
 
@@ -306,21 +391,19 @@ export class Carousel3D {
       card.style.height = `${newConfig.cardHeight}px`;
     }
 
-    const snapItems = this.scrollLayer.querySelectorAll<HTMLElement>('.c3d-snap-item');
-    for (const snap of snapItems) {
-      snap.style.width = `${newConfig.cardWidth}px`;
-      snap.style.minWidth = `${newConfig.cardWidth}px`;
-    }
-
+    // Update canvas and spacers
+    const totalVirtualWidth = this.virtualCount * newConfig.cardWidth;
+    this.canvas.style.width = `${totalVirtualWidth}px`;
+    this.canvas.style.minWidth = `${totalVirtualWidth}px`;
     const spacers = this.scrollLayer.querySelectorAll<HTMLElement>('.c3d-spacer');
     for (const spacer of spacers) {
       spacer.style.minWidth = `calc(50% - ${newConfig.cardWidth / 2}px)`;
     }
 
-    const ratio = this.scrollLayer.scrollLeft / oldCardWidth;
-    this.scrollLayer.style.scrollBehavior = 'auto';
-    this.scrollLayer.scrollLeft = ratio * newConfig.cardWidth;
-    this.scrollLayer.style.scrollBehavior = '';
+    // Recalculate spacer width and maintain position
+    this.spacerWidth = (this.scrollLayer.clientWidth - newConfig.cardWidth) / 2;
+    const virtualIndex = this.scrollOffset / oldCardWidth;
+    this.scrollToVirtual(Math.round(virtualIndex));
 
     this.updateTransforms();
   }
@@ -332,7 +415,17 @@ export class Carousel3D {
   goTo(index: number): void {
     const clamped = Math.max(0, Math.min(index, this.cardCount - 1));
     const rc = this.currentResponsive;
-    this.scrollLayer.scrollTo({ left: clamped * rc.cardWidth, behavior: 'smooth' });
+
+    if (this.infinite) {
+      const currentVirtual = Math.round(this.scrollOffset / rc.cardWidth);
+      const currentReal = ((currentVirtual % this.cardCount) + this.cardCount) % this.cardCount;
+      let diff = clamped - currentReal;
+      if (diff > this.cardCount / 2) diff -= this.cardCount;
+      if (diff < -this.cardCount / 2) diff += this.cardCount;
+      this.scrollToVirtual(currentVirtual + diff, 'smooth');
+    } else {
+      this.scrollToVirtual(clamped, 'smooth');
+    }
   }
 
   destroy(): void {

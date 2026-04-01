@@ -1,3 +1,16 @@
+/* Placeholder swap: real carousel overlaid on placeholder at opacity 0.
+   When JS is ready it reveals the real and hides the placeholder. */
+.c3d-swap-container {
+  position: relative;
+}
+
+.c3d-real-hidden {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .c3d {
   position: relative;
   width: 100%;
@@ -60,7 +73,9 @@
   object-fit: cover;
 }
 
-/* Invisible scroll layer */
+/* Invisible scroll layer — virtual scroll pattern:
+   A single canvas div sets the scrollable width.
+   No snap items in DOM — snapping is JS-based on scroll end. */
 .c3d-scroll {
   position: absolute;
   inset: 0;
@@ -68,7 +83,6 @@
   display: flex;
   overflow-x: auto;
   overscroll-behavior-x: contain;
-  scroll-snap-type: x mandatory;
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
@@ -81,9 +95,9 @@
   flex-shrink: 0;
 }
 
-.c3d-snap-item {
+.c3d-canvas {
   flex-shrink: 0;
-  scroll-snap-align: center;
+  height: 1px;
 }
 
 /* Nav buttons */

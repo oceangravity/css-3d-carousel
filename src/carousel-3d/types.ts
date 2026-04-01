@@ -16,8 +16,10 @@ export interface ResponsiveConfig {
 
 export interface Carousel3DOptions {
   visibleCards?: 3 | 5;
+  infinite?: boolean;
   showArrows?: boolean;
   showArrowsOnMobile?: boolean;
+  placeholderSelector?: string;
   onActiveChange?: (index: number) => void;
   cardSelector?: string;
 }

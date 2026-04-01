@@ -20,30 +20,53 @@ const destinations = [
   { name: 'Croatia', flag: '\u{1F1ED}\u{1F1F7}', image: 'https://images.unsplash.com/photo-1555990538-1a0f4024aab3?w=600&h=800&fit=crop', description: 'Adriatic jewel with medieval walled cities and island-hopping adventures.' },
 ];
 
-// Configuration — toggle these to show/hide parts of the carousel
 const CONFIG: Carousel3DOptions & {
   showDots: boolean;
   showDescription: boolean;
 } = {
   visibleCards: 3,
+  infinite: true,
   showArrows: false,
   showArrowsOnMobile: false,
   showDots: true,
   showDescription: false,
 };
 
+// Helper: get the 3 initial visible cards (last, first, second) for the placeholder
+function getPlaceholderCards() {
+  const last = destinations[destinations.length - 1];
+  const first = destinations[0];
+  const second = destinations[1];
+  return { left: last, center: first, right: second };
+}
+
+function CardContent({ dest }: { dest: typeof destinations[0] }) {
+  return (
+    <div className="card-content">
+      <img src={dest.image} alt={dest.name} loading="lazy" />
+      <div className="card-gradient" />
+      <div className="card-info">
+        <h3>{dest.flag} {dest.name}</h3>
+        <p>Click to learn more</p>
+      </div>
+    </div>
+  );
+}
+
 function App() {
   const carouselRef = useRef<HTMLDivElement>(null);
   const instanceRef = useRef<Carousel3D | null>(null);
-  const [activeIndex, setActiveIndex] = useState(Math.floor(destinations.length / 2));
+  const [activeIndex, setActiveIndex] = useState(0);
 
   useEffect(() => {
     if (!carouselRef.current) return;
 
     instanceRef.current = new Carousel3D(carouselRef.current, {
       visibleCards: CONFIG.visibleCards,
+      infinite: CONFIG.infinite,
       showArrows: CONFIG.showArrows,
       showArrowsOnMobile: CONFIG.showArrowsOnMobile,
+      placeholderSelector: '#carousel-placeholder',
       onActiveChange: (index) => setActiveIndex(index),
     });
 
@@ -53,9 +76,27 @@ function App() {
     };
   }, []);
 
+  const ph = getPlaceholderCards();
+
   return (
     <div className="demo-page">
-      <div ref={carouselRef} data-carousel-3d>
+      {/* Stack: placeholder visible in flow, real carousel overlaid at opacity 0 */}
+      <div className="c3d-swap-container">
+        {/* Placeholder: visible, in flow, sets container height */}
+        <div id="carousel-placeholder" className="c3d-placeholder">
+          <div className="c3d-placeholder-card c3d-placeholder-left">
+            <CardContent dest={ph.left} />
+          </div>
+          <div className="c3d-placeholder-card c3d-placeholder-center">
+            <CardContent dest={ph.center} />
+          </div>
+          <div className="c3d-placeholder-card c3d-placeholder-right">
+            <CardContent dest={ph.right} />
+          </div>
+        </div>
+
+        {/* Real carousel: overlaid, opacity 0. JS reveals it and hides placeholder */}
+        <div ref={carouselRef} className="c3d-real-hidden">
         {destinations.map((dest) => (
           <div key={dest.name} data-carousel-card className="card-content">
             <img src={dest.image} alt={dest.name} loading="lazy" />
@@ -67,12 +108,7 @@ function App() {
           </div>
         ))}
       </div>
-
-      {CONFIG.showDescription && (
-        <div className="description-area">
-          <p className="description-text">{destinations[activeIndex]?.description}</p>
-        </div>
-      )}
+      </div>{/* end c3d-swap-container */}
 
       {CONFIG.showDots && (
         <div className="c3d-dots">
