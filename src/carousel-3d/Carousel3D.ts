@@ -1,21 +1,34 @@
 import type { TransformKeyframe, ResponsiveConfig, Carousel3DOptions } from './types';
 
 const KEYFRAMES_5: TransformKeyframe[] = [
-  { translateX: 480, scale: 0.6, rotateY: -25, opacity: 0, zIndex: 5 },
-  { translateX: 380, scale: 0.7, rotateY: -25, opacity: 0.6, zIndex: 10 },
-  { translateX: 220, scale: 0.8, rotateY: -21, opacity: 1, zIndex: 20 },
-  { translateX: 0, scale: 1.0, rotateY: 0, opacity: 1, zIndex: 30 },
-  { translateX: -220, scale: 0.8, rotateY: 21, opacity: 1, zIndex: 20 },
-  { translateX: -380, scale: 0.7, rotateY: 25, opacity: 0.6, zIndex: 10 },
-  { translateX: -480, scale: 0.6, rotateY: 25, opacity: 0, zIndex: 5 },
+  { translateX: 480, translateY: 0, scale: 0.6, rotateX: 0, rotateY: -25, opacity: 0, zIndex: 5 },
+  { translateX: 380, translateY: 0, scale: 0.7, rotateX: 0, rotateY: -25, opacity: 0.6, zIndex: 10 },
+  { translateX: 220, translateY: 0, scale: 0.8, rotateX: 0, rotateY: -21, opacity: 1, zIndex: 20 },
+  { translateX: 0, translateY: 0, scale: 1.0, rotateX: 0, rotateY: 0, opacity: 1, zIndex: 30 },
+  { translateX: -220, translateY: 0, scale: 0.8, rotateX: 0, rotateY: 21, opacity: 1, zIndex: 20 },
+  { translateX: -380, translateY: 0, scale: 0.7, rotateX: 0, rotateY: 25, opacity: 0.6, zIndex: 10 },
+  { translateX: -480, translateY: 0, scale: 0.6, rotateX: 0, rotateY: 25, opacity: 0, zIndex: 5 },
 ];
 
 const KEYFRAMES_3: TransformKeyframe[] = [
-  { translateX: 320, scale: 0.7, rotateY: -25, opacity: 0, zIndex: 5 },
-  { translateX: 220, scale: 0.8, rotateY: -21, opacity: 1, zIndex: 20 },
-  { translateX: 0, scale: 1.0, rotateY: 0, opacity: 1, zIndex: 30 },
-  { translateX: -220, scale: 0.8, rotateY: 21, opacity: 1, zIndex: 20 },
-  { translateX: -320, scale: 0.7, rotateY: 25, opacity: 0, zIndex: 5 },
+  { translateX: 320, translateY: 0, scale: 0.7, rotateX: 0, rotateY: -25, opacity: 0, zIndex: 5 },
+  { translateX: 220, translateY: 0, scale: 0.8, rotateX: 0, rotateY: -21, opacity: 1, zIndex: 20 },
+  { translateX: 0, translateY: 0, scale: 1.0, rotateX: 0, rotateY: 0, opacity: 1, zIndex: 30 },
+  { translateX: -220, translateY: 0, scale: 0.8, rotateX: 0, rotateY: 21, opacity: 1, zIndex: 20 },
+  { translateX: -320, translateY: 0, scale: 0.7, rotateX: 0, rotateY: 25, opacity: 0, zIndex: 5 },
+];
+
+// Asymmetric: negative positions = cards behind (peek from top),
+// positive positions = outgoing card (fades out at the front).
+// More separation between cards for stronger 3D depth.
+const KEYFRAMES_FRONTAL: TransformKeyframe[] = [
+  { translateX: 0, translateY: -75, scale: 0.80, rotateX: 8, rotateY: 0, opacity: 0, zIndex: 5 },
+  { translateX: 0, translateY: -50, scale: 0.86, rotateX: 5, rotateY: 0, opacity: 0.55, zIndex: 15 },
+  { translateX: 0, translateY: -25, scale: 0.93, rotateX: 2, rotateY: 0, opacity: 0.8, zIndex: 25 },
+  { translateX: 0, translateY: 0, scale: 1.0, rotateX: 0, rotateY: 0, opacity: 1, zIndex: 30 },
+  { translateX: 0, translateY: 0, scale: 1.0, rotateX: 0, rotateY: 0, opacity: 0, zIndex: 35 },
+  { translateX: 0, translateY: 0, scale: 1.0, rotateX: 0, rotateY: 0, opacity: 0, zIndex: 35 },
+  { translateX: 0, translateY: 0, scale: 1.0, rotateX: 0, rotateY: 0, opacity: 0, zIndex: 35 },
 ];
 
 const BREAKPOINTS: { minWidth: number; config: ResponsiveConfig }[] = [
@@ -36,14 +49,14 @@ function interpolateKeyframes(
   keyframes: TransformKeyframe[],
   position: number,
   transformScale: number,
-): { translateX: number; scale: number; rotateY: number; opacity: number; zIndex: number } {
+): TransformKeyframe {
   const half = (keyframes.length - 1) / 2;
   const normalized = position + half;
 
-  if (normalized <= 0) return { ...keyframes[0], translateX: keyframes[0].translateX * transformScale };
+  if (normalized <= 0) return { ...keyframes[0], translateX: keyframes[0].translateX * transformScale, translateY: keyframes[0].translateY * transformScale };
   if (normalized >= keyframes.length - 1) {
     const last = keyframes[keyframes.length - 1];
-    return { ...last, translateX: last.translateX * transformScale };
+    return { ...last, translateX: last.translateX * transformScale, translateY: last.translateY * transformScale };
   }
 
   const idx = Math.floor(normalized);
@@ -53,7 +66,9 @@ function interpolateKeyframes(
 
   return {
     translateX: lerp(a.translateX, b.translateX, t) * transformScale,
+    translateY: lerp(a.translateY, b.translateY, t) * transformScale,
     scale: lerp(a.scale, b.scale, t),
+    rotateX: lerp(a.rotateX, b.rotateX, t),
     rotateY: lerp(a.rotateY, b.rotateY, t),
     opacity: lerp(a.opacity, b.opacity, t),
     zIndex: Math.round(lerp(a.zIndex, b.zIndex, t)),
@@ -63,6 +78,7 @@ function interpolateKeyframes(
 export class Carousel3D {
   private container: HTMLElement;
   private visibleCards: 3 | 5;
+  private layout: 'carousel' | 'frontal';
   private infinite: boolean;
   private keyframes: TransformKeyframe[];
   private onActiveChange?: (index: number) => void;
@@ -89,13 +105,17 @@ export class Carousel3D {
   private savedChildren: Node[] = [];
   private initialized = false;
   private placeholder: HTMLElement | null = null;
+  private hoveredCardIndex = -1;
 
   constructor(container: HTMLElement, options: Carousel3DOptions = {}) {
     this.container = container;
     this.visibleCards = options.visibleCards
       ?? (parseInt(container.dataset.visibleCards || '3', 10) as 3 | 5);
+    this.layout = options.layout ?? 'carousel';
     this.infinite = options.infinite ?? true;
-    this.keyframes = this.visibleCards === 5 ? KEYFRAMES_5 : KEYFRAMES_3;
+    this.keyframes = this.layout === 'frontal'
+      ? KEYFRAMES_FRONTAL
+      : this.visibleCards === 5 ? KEYFRAMES_5 : KEYFRAMES_3;
     this.onActiveChange = options.onActiveChange;
     this.showArrows = options.showArrows ?? true;
     this.showArrowsOnMobile = options.showArrowsOnMobile ?? true;
@@ -151,6 +171,9 @@ export class Carousel3D {
 
   private buildDOM(): void {
     this.container.classList.add('c3d');
+    if (this.layout === 'frontal') {
+      this.container.classList.add('c3d-frontal');
+    }
     const rc = this.currentResponsive;
 
     this.perspectiveContainer = document.createElement('div');
@@ -264,7 +287,27 @@ export class Carousel3D {
       this.scrollLayer.scrollBy({ left: this.currentResponsive.cardWidth, behavior: 'smooth' });
     });
 
-    this.scrollLayer.addEventListener('click', this.handleCardClick);
+    if (this.layout === 'frontal') {
+      // In frontal mode: push scroll layer behind cards so they receive hover/click directly
+      this.scrollLayer.style.zIndex = '-1';
+      this.scrollLayer.style.pointerEvents = 'none';
+
+      // Wheel drives card navigation
+      this.perspectiveContainer.addEventListener('wheel', this.handleWheel, { passive: false });
+
+      // Cards receive hover and click directly
+      for (const card of this.visualCards) {
+        card.addEventListener('mouseenter', this.handleCardHover);
+        card.addEventListener('mouseleave', this.handleCardLeave);
+        card.addEventListener('click', this.handleFrontalCardClick);
+      }
+    } else {
+      // Carousel mode: scroll layer on top, handles swipe + click
+      this.scrollLayer.addEventListener('click', this.handleCardClick);
+
+      // Also add wheel support for carousel mode
+      this.perspectiveContainer.addEventListener('wheel', this.handleWheel, { passive: false });
+    }
 
     this.resizeObserver = new ResizeObserver(() => {
       this.handleResize();
@@ -302,6 +345,72 @@ export class Carousel3D {
     }
   }
 
+  private handleWheel = (e: WheelEvent): void => {
+    e.preventDefault();
+    const direction = e.deltaY > 0 ? 1 : -1;
+    if (this.layout === 'frontal') {
+      // Instant snap — the CSS transition on .c3d-frontal .c3d-card handles the smoothness
+      this.scrollLayer.scrollLeft += direction * this.currentResponsive.cardWidth;
+    } else {
+      this.scrollLayer.scrollBy({
+        left: direction * this.currentResponsive.cardWidth,
+        behavior: 'smooth',
+      });
+    }
+  };
+
+  private handleCardHover = (e: MouseEvent): void => {
+    const card = (e.currentTarget as HTMLElement);
+    const idx = this.visualCards.indexOf(card);
+    if (idx === -1) return;
+
+    // Only elevate non-active cards
+    const rc = this.currentResponsive;
+    const centerVirtual = Math.round(this.scrollOffset / rc.cardWidth);
+    const centerReal = this.infinite
+      ? ((centerVirtual % this.cardCount) + this.cardCount) % this.cardCount
+      : centerVirtual;
+
+    if (idx !== centerReal) {
+      this.hoveredCardIndex = idx;
+      this.updateTransforms();
+    }
+  };
+
+  private handleCardLeave = (): void => {
+    if (this.hoveredCardIndex !== -1) {
+      this.hoveredCardIndex = -1;
+      this.updateTransforms();
+    }
+  };
+
+  private handleFrontalCardClick = (e: MouseEvent): void => {
+    const card = (e.currentTarget as HTMLElement);
+    const cardIdx = this.visualCards.indexOf(card);
+    if (cardIdx === -1) return;
+
+    const rc = this.currentResponsive;
+    const centerVirtual = Math.round(this.scrollOffset / rc.cardWidth);
+    const centerReal = this.infinite
+      ? ((centerVirtual % this.cardCount) + this.cardCount) % this.cardCount
+      : centerVirtual;
+
+    if (cardIdx === centerReal) return;
+
+    // Clear hover state since the card layout will change
+    this.hoveredCardIndex = -1;
+
+    if (this.infinite) {
+      let diff = cardIdx - centerReal;
+      if (diff > this.cardCount / 2) diff -= this.cardCount;
+      if (diff < -this.cardCount / 2) diff += this.cardCount;
+      this.scrollLayer.scrollLeft += diff * rc.cardWidth;
+    } else {
+      const diff = cardIdx - centerVirtual;
+      this.scrollLayer.scrollLeft += diff * rc.cardWidth;
+    }
+  };
+
   private handleCardClick = (e: MouseEvent): void => {
     const rc = this.currentResponsive;
     const centerVirtual = Math.round(this.scrollOffset / rc.cardWidth);
@@ -330,10 +439,52 @@ export class Carousel3D {
     }
   };
 
+  private applyCardTransform(card: HTMLElement, vals: TransformKeyframe, hoveredZIndex: number): void {
+    let tY = vals.translateY;
+    let opacity = Math.max(0, Math.min(1, vals.opacity));
+
+    // In frontal mode, when a back-card is hovered, push all cards
+    // in front of it downward and make them semi-transparent.
+    if (hoveredZIndex >= 0 && vals.zIndex > hoveredZIndex) {
+      tY += 60;
+      opacity = 0.5;
+    }
+
+    card.style.transform =
+      `translateX(${vals.translateX}px) translateY(${tY}px) scale(${vals.scale}) rotateX(${vals.rotateX}deg) rotateY(${vals.rotateY}deg)`;
+    card.style.opacity = String(opacity);
+    card.style.zIndex = String(vals.zIndex);
+    card.style.pointerEvents = vals.opacity > 0.1 ? 'auto' : 'none';
+
+    // Smooth hover transition only (not during scroll)
+    card.style.transition = hoveredZIndex >= 0
+      ? 'transform 0.25s ease, opacity 0.25s ease'
+      : '';
+  }
+
   private updateTransforms(): void {
     const rc = this.currentResponsive;
     const centerFloat = this.scrollOffset / rc.cardWidth;
     const maxRange = (this.keyframes.length - 1) / 2 + 1;
+
+    // Pre-compute hovered card's z-index for frontal hover effect
+    let hoveredZIndex = -1;
+    if (this.layout === 'frontal' && this.hoveredCardIndex !== -1) {
+      if (this.infinite) {
+        const fc = centerFloat % this.cardCount;
+        let dist = fc - this.hoveredCardIndex;
+        if (dist > this.cardCount / 2) dist -= this.cardCount;
+        if (dist < -this.cardCount / 2) dist += this.cardCount;
+        if (Math.abs(dist) <= maxRange) {
+          hoveredZIndex = interpolateKeyframes(this.keyframes, dist, rc.transformScale).zIndex;
+        }
+      } else {
+        const pos = centerFloat - this.hoveredCardIndex;
+        if (Math.abs(pos) <= maxRange) {
+          hoveredZIndex = interpolateKeyframes(this.keyframes, pos, rc.transformScale).zIndex;
+        }
+      }
+    }
 
     if (this.infinite) {
       const fractionalCenter = centerFloat % this.cardCount;
@@ -353,10 +504,7 @@ export class Carousel3D {
         }
 
         const vals = interpolateKeyframes(this.keyframes, dist, rc.transformScale);
-        card.style.transform = `translateX(${vals.translateX}px) scale(${vals.scale}) rotateY(${vals.rotateY}deg)`;
-        card.style.opacity = String(Math.max(0, Math.min(1, vals.opacity)));
-        card.style.zIndex = String(vals.zIndex);
-        card.style.pointerEvents = vals.opacity > 0.1 ? 'auto' : 'none';
+        this.applyCardTransform(card, vals, hoveredZIndex);
       }
     } else {
       for (let i = 0; i < this.visualCards.length; i++) {
@@ -371,10 +519,7 @@ export class Carousel3D {
         }
 
         const vals = interpolateKeyframes(this.keyframes, position, rc.transformScale);
-        card.style.transform = `translateX(${vals.translateX}px) scale(${vals.scale}) rotateY(${vals.rotateY}deg)`;
-        card.style.opacity = String(Math.max(0, Math.min(1, vals.opacity)));
-        card.style.zIndex = String(vals.zIndex);
-        card.style.pointerEvents = vals.opacity > 0.1 ? 'auto' : 'none';
+        this.applyCardTransform(card, vals, hoveredZIndex);
       }
     }
   }
@@ -435,10 +580,18 @@ export class Carousel3D {
     this.resizeObserver.disconnect();
     this.scrollLayer.removeEventListener('scroll', this.handleScroll);
     this.scrollLayer.removeEventListener('click', this.handleCardClick);
+    this.perspectiveContainer.removeEventListener('wheel', this.handleWheel);
+
+    for (const card of this.visualCards) {
+      card.removeEventListener('mouseenter', this.handleCardHover);
+      card.removeEventListener('mouseleave', this.handleCardLeave);
+      card.removeEventListener('click', this.handleFrontalCardClick);
+    }
+
     if (this.scrollEndTimer) clearTimeout(this.scrollEndTimer);
     if (this.swapTimer) clearTimeout(this.swapTimer);
 
-    this.container.classList.remove('c3d');
+    this.container.classList.remove('c3d', 'c3d-frontal');
     this.container.innerHTML = '';
     for (const child of this.savedChildren) {
       this.container.appendChild(child.cloneNode(true));

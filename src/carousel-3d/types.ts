@@ -1,6 +1,8 @@
 export interface TransformKeyframe {
   translateX: number;
+  translateY: number;
   scale: number;
+  rotateX: number;
   rotateY: number;
   opacity: number;
   zIndex: number;
@@ -16,6 +18,7 @@ export interface ResponsiveConfig {
 
 export interface Carousel3DOptions {
   visibleCards?: 3 | 5;
+  layout?: 'carousel' | 'frontal';
   infinite?: boolean;
   showArrows?: boolean;
   showArrowsOnMobile?: boolean;

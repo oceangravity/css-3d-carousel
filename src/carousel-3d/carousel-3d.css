@@ -62,6 +62,15 @@
     0 5px 15px rgba(0, 0, 0, 0.08);
 }
 
+/* Frontal layout overrides */
+.c3d-frontal .c3d-visual-layer {
+  transform-style: flat;
+}
+
+.c3d-frontal .c3d-card {
+  transform-style: flat;
+}
+
 .c3d-card-inner {
   width: 100%;
   height: 100%;

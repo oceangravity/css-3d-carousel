@@ -24,7 +24,8 @@ const CONFIG: Carousel3DOptions & {
   showDots: boolean;
   showDescription: boolean;
 } = {
-  visibleCards: 3,
+  visibleCards: 5,
+  layout: 'frontal',
   infinite: true,
   showArrows: false,
   showArrowsOnMobile: false,
@@ -63,6 +64,7 @@ function App() {
 
     instanceRef.current = new Carousel3D(carouselRef.current, {
       visibleCards: CONFIG.visibleCards,
+      layout: CONFIG.layout,
       infinite: CONFIG.infinite,
       showArrows: CONFIG.showArrows,
       showArrowsOnMobile: CONFIG.showArrowsOnMobile,
